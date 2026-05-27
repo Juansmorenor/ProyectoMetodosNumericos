@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Metodos Numericos</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.11.0/math.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts/dist/echarts.min.js"></script>
+</head>
+<body>
+    <header class="header"> 
+        <h1 class="titulo">Metodos Númericos </h1> 
+            <span>Juan Sebastián Moreno Rizo</span> <br>
+            <span>Jhojan David Jacome Montejo</span> <br>   
+            <span>Jousé Herrera Quintero</span>
+            <hr class="divisor">
+    </header>
+
+    <div class="ingresarFuncion">
+        <div class="selector-metodo">
+            <label for="metodo">Selecciona un método:</label>
+            <select id="metodo" class="selectMetodo">
+                <option value="muller">Método de Müller</option>
+                <option value="simpson">Método de Simpson</option>
+            </select>
+        </div>
+
+        <!--Input de la función para que funcione con ambos metodos-->
+    <label for="function">Introduce una función f(x):</label>
+        <input type="text" placeholder="Escribe tu función" class="funcion">    
+        <p class="mensajeError" style="color: tomato; font-style: italic;text-decoration: underline;"></p>
+    <button class="btnGrafica">Calcular</button>
+
+    <!-- muller -->
+    <div id="seccionMuller" class="seccion-metodo">
+        <h3>Método de Müller</h3>
+        <input type="text" placeholder="valor de X0" class="x0">
+        <input type="text" placeholder="valor de X1" class="x1">
+        <input type="text" placeholder="valor de X2" class="x2">
+        <p class="resultadoRaiz">Raiz: </p>
+
+        <table class="tabla" border="1">
+            <thead>
+                <tr>
+                    <th>Iteraciones</th>
+                    <th>x3</th>
+                    <th>Error</th>
+                </tr>
+            </thead>
+            <tbody class="tablaResultados"></tbody>
+        </table>
+    </div>
+
+    <!--Simpson-->
+    <div id="seccionSimpson" class="seccion-metodo" style="display: none;">
+        <h3>Método de Simpson</h3>
+        
+        <input type="text" placeholder="Límite inferior (a)" class="limiteA">
+        <input type="text" placeholder="Límite superior (b)" class="limiteB">
+        <input type="text" placeholder="Número de subintervalos (n, par)" class="nIntervalos">
+        <p class="resultadoSimpson">Resultado: </p>
+
+        <table class="tabla" border="1">
+            <thead>
+                <tr>
+                    <th>i</th>
+                    <th>xi</th>
+                    <th>f(xi)</th>
+                    <th>Coeficiente</th>
+                </tr>
+            </thead>
+            <tbody class="tablaResultadosSimpson"></tbody>
+        </table>
+    </div>
+
+</div>
+    
+    <div class="grafica"></div>
+
+
+
+    <script>
+        const input = document.querySelector('.funcion');
+        const boton = document.querySelector('.btnGrafica');
+        const resultadoRaiz = document.querySelector('.resultadoRaiz');
+        const resultadoArea = document.querySelector('.resultadoSimpson'); 
+        const tablaResultado = document.querySelector('.tablaResultados');
+        const tablaSimpson = document.querySelector('.tablaResultadosSimpson');
+        const errorInput = document.querySelector('.mensajeError')
+
+        //Hacer el cambio entre metodos 
+        document.getElementById('metodo').addEventListener('change', function () {
+            const metodo = this.value;
+            document.getElementById('seccionMuller').style.display = metodo === 'muller' ? 'block' : 'none';
+            document.getElementById('seccionSimpson').style.display = metodo === 'simpson' ? 'block' : 'none';
+        });
+
+
+        //Función 
+        function f(x){
+            return math.evaluate(input.value, {x: x}); 
+        }
+
+
+        //Función Simpson
+        function simpson(input, limA, limB, intervalos){
+            
+
+            //Primero se calcula h
+            let h = (limB - limA) / intervalos;
+
+            //El metodo solo funciona cuando la cantidad de intervalos es par
+            if(intervalos % 2 !== 0){
+                resultadoArea.textContent = "La cantidad de intervalos debe ser un número par.";
+                resultadoArea.classList.add("error");
+                
+                return null; 
+            }
+            if (intervalos <= 0) {
+                resultadoArea.textContent = "La cantidad de intervalos debe ser mayor a 0.";
+                resultadoArea.classList.add("error");
+                return null;
+            }
+
+            //Aquí se realiza la suma de el valor x0, xn, x impares y pares 
+            let suma = 0; 
+            let resultado = 0; 
+            tablaSimpson.innerHTML = "";
+            for(let i=0; i <= intervalos; i++){
+                let xi = limA + i * h; 
+                let fxi = f(xi); 
+                let coeficiente = 0; 
+                if(i === 0 || i === intervalos){
+                    suma += fxi;
+                    coeficiente = 1;
+                }else if (i % 2 !== 0){
+                    coeficiente = 4;
+                    suma += coeficiente*fxi;
+                }else{
+                    coeficiente = 2;
+                    suma += coeficiente*fxi; 
+                }
+                tablaSimpson.innerHTML += `
+                <tr>
+                    <td>${i}</td>
+                    <td>${xi} </td>
+                    <td>${fxi} </td>
+                    <td>${coeficiente}</td>
+                </tr> 
+                `
+
+            }
+            resultado = (h/3) * suma; 
+            resultadoArea.classList.remove("error"); 
+            return resultado;
+
+        }
+
+        //Función muller 
+        function muller (input, x0, x1, x2){
+            let historial = [];
+            let error = 100; 
+            let tolerancia = 0.0001; 
+            let x3 = 0; 
+            let hayError = false;
+            
+            
+            let iteraciones = 0;
+            let maxIteraciones = 100; 
+            while(error > tolerancia && iteraciones < maxIteraciones){
+
+                //Calcular distancias entre los puntos 
+                let h0 = x1 - x0; 
+                let h1 = x2 - x1;
+                
+                let pendiente0 = (f(x1) - f(x0))/(h0);
+                let pendiente1 = (f(x2) - f(x1))/(h1);
+
+                //Puntos a b c 
+                if (h1 + h0 === 0 ){
+                    resultadoRaiz.textContent = "La distancia entre los puntos es 0, no es posible dividir.";
+                    resultadoRaiz.classList.add("error");
+                    hayError = true; 
+                    break;
+                    
+                }
+                let puntoA = (pendiente1 - pendiente0)/(h1 + h0);
+                let puntoB = puntoA * h1 + pendiente1; 
+                let puntoC = f(x2); 
+
+                //Aplicación de la ecuación cuadratica 
+                let valorDiscriminante = puntoB*puntoB - 4*puntoA*puntoC;
+                if (valorDiscriminante < 0){
+                    resultadoRaiz.textContent = "Se encontró una raiz negativa, no es posible resolver"
+                    resultadoRaiz.classList.add("error");
+                    hayError = true; 
+                    break; 
+                }
+                let discriminante = Math.sqrt(valorDiscriminante);
+
+                //Ahora como es +- raiz cuadrada, se hace lo siguiente: 
+                let denom1 = puntoB + discriminante;
+                let denom2 = puntoB - discriminante;
+
+                //Se elige el denominador mas estable, si es true ps denom 1, sino denom 2
+                let denom = Math.abs(denom1) > Math.abs(denom2) ? denom1 : denom2; 
+                
+                if (denom === 0){
+                    resultadoRaiz.textContent = "Se encontró una división por 0, no es posible resolver";
+                    resultadoRaiz.classList.add("error");
+                    hayError = true; 
+                    break; 
+                }
+                
+
+                x3 = x2 + (-2*puntoC)/denom;
+                //Calcular error 
+                error = Math.abs(x3 - x2);
+
+                //Cambiar puntos
+                x0 = x1; 
+                x1 = x2; 
+                x2 = x3;
+                
+                iteraciones += 1; 
+                historial.push({
+                    x0: x0,
+                    x1: x1,
+                    x2: x2, 
+                    x3: x3,
+                    iteraciones : iteraciones,
+                    error: error
+                });
+            }
+            return {
+                raiz: x3,
+                iteraciones: iteraciones,
+                historial: historial,
+                hayError
+            };
+        }
+
+
+        //Evento del botón que genera la grafica y ve los resultados del metodo númerico 
+        let expresion = '';
+        boton.addEventListener("click", () => {
+            if(input.value.trim() === ''){
+                errorInput.textContent = "Ingresa una función válida!!"; 
+                return; 
+            }
+            //Validar si la sintaxis de la función está bien, mediante la ejecución de la función en un punto x
+            try{
+                f(1); 
+            } catch (error){
+                errorInput.textContent = "Sintaxis no válida, intentalo denuevo"
+                return; 
+            }
+
+            errorInput.textContent = "";
+            
+            //Puntos necesarios de Muller
+            const x0 = parseFloat(document.querySelector('.x0').value);
+            const x1 = parseFloat(document.querySelector('.x1').value);
+            const x2 = parseFloat(document.querySelector('.x2').value);    
+
+            //Puntos necesarios de Simpson
+            const limA = parseFloat(document.querySelector('.limiteA').value);
+            const limB = parseFloat(document.querySelector('.limiteB').value);
+            const intervalos = parseFloat(document.querySelector('.nIntervalos').value);
+            
+            let puntosMuller = [x0,x1,x2]; 
+            let puntosSimp = [limA, limB, intervalos];
+
+            //Función que permita ver si los inputs de cualquier metodo están vacios o con caracteres validos
+            function validarPuntos(listaPuntos){   
+                for(let i=0; i < listaPuntos.length; i++){
+                    if(isNaN(listaPuntos[i])){
+                        resultadoRaiz.textContent = "Alguno de los puntos a ingresar es invalido, intentelo denuevo";
+                        resultadoArea.textContent = "No existen intervalos y/o limites superiores e inferiores"
+                        return false;
+                    }
+                    
+                }
+                return true; 
+            }
+             //Imprimir el resultado de Simpson
+            let resultadoSim = simpson(input, limA, limB, intervalos);
+            resultadoArea.textContent = `Area bajo la curva aproximada: ${resultadoSim}`;
+            
+            //Imprimir el resultado de la raiz en el html 
+            let resultado = muller(input, x0, x1, x2);
+            if(!resultado.hayError){
+                resultadoRaiz.classList.remove("error");
+                resultadoRaiz.textContent = `Raiz Aproximada: ${resultado.raiz}`;     
+            }
+            //Tabla de iteraciones | x3 | Error 
+            
+            //Ver que metodo se está usando para validar sus puntos y ejecutar
+            const metodo = document.getElementById('metodo').value; 
+
+            if(metodo === "muller"){
+                if(!validarPuntos(puntosMuller)) { 
+                    return; 
+                }
+            }else if(metodo === "simpson"){
+                if(!validarPuntos(puntosSimp)) { 
+                    return;
+                }
+            }
+
+            //Vaciar Tabla antes de colocar datos
+            tablaResultado.innerHTML = '';
+            
+            //Insertar datos a la tabla
+            resultado.historial.forEach((dato) => {
+                tablaResultado.innerHTML += ` 
+                <tr>
+                    <td>${dato.iteraciones}</td>
+                    <td>${dato.x3.toFixed(8)}</td>
+                    <td>${dato.error.toFixed(8)}</td> 
+                </tr>`;
+            })
+            
+            
+
+
+            //Hacer aparecer la grafica según el input de la función 
+            expresion = input.value;
+            option.series[0].data = generateData(); //Usar la formula que está en "expresion" 
+
+            //Generar los puntos en la gráfica sobre la gráfica existente
+            let puntos = [];
+            resultado.historial.forEach((dato) => {
+                puntos.push([dato.x3, f(dato.x3)]);
+            })
+            
+            option.series[1].data = puntos; 
+            chart.setOption(option);
+            
+        }); 
+
+
+
+        // Aquí va lo de la grafica 
+        const chart = echarts.init(document.querySelector('.grafica'));
+
+        function func(x) {
+            const resultado = math.evaluate(expresion, {
+                x: x
+            }); 
+            return resultado ;
+        }
+
+        function generateData() {
+            let puntos = [];
+            for (let i = -50; i <= 50; i += 0.1) {
+                puntos.push([i, func(i)]);
+            }
+            return puntos;
+        }
+            option = {
+            animation: false,
+            grid: {
+                top: 40,
+                left: 50,
+                right: 40,
+                bottom: 50
+            },
+            xAxis: {
+                name: 'x',
+                minorTick: {
+                show: true
+                },
+                minorSplitLine: {
+                show: true
+                }
+            },
+            yAxis: {
+                name: 'y',
+                min: -100,
+                max: 100,
+                minorTick: {
+                show: true
+                },
+                minorSplitLine: {
+                show: true
+                }
+            },
+            dataZoom: [
+                {
+                show: true,
+                type: 'inside',
+                filterMode: 'none',
+                xAxisIndex: [0],
+                startValue: -20,
+                endValue: 20
+                },
+                {
+                show: true,
+                type: 'inside',
+                filterMode: 'none',
+                yAxisIndex: [0],
+                startValue: -20,
+                endValue: 20
+                }
+            ],
+            series: [
+                {
+                type: 'line',
+                showSymbol: false,
+                clip: true,
+                data: generateData()
+                },
+                {
+                type: 'scatter',
+                data: []
+                }
+            ]
+            };
+            chart.setOption(option); //Hace la grafica xy
+    </script>
+</body>
+</html>
